@@ -1,61 +1,52 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Xml;
+using System;
+using System.IO;
 
 namespace Juntar_2_XML
 {
     class Program
     {
-        static void Main(string[] args)
+        // Uso:
+        //   Juntar_2_XML <xml-do-documento> <xml-de-retorno> [arquivo-de-saida]
+        //
+        // Exemplo:
+        //   Juntar_2_XML MDFe.xml Aut.xml MDFe-proc.xml
+        //
+        // CORREÇÃO: antes os caminhos eram fixos no código (C:\Users\adryan\Desktop\...),
+        // o que obrigava a recompilar para cada arquivo e expunha o nome do usuário.
+        static int Main(string[] args)
         {
-            // Carrega o XML principal (utilizado o documento fiscal MDF-e como exemplo)
-            XmlDocument xmlDoc = new XmlDocument();
-            string xmlFilePath = "C:\\Users\\adryan\\Desktop\\MDFe\\MDFe.xml";
-            xmlDoc.Load(xmlFilePath);
-
-            // Carrega o XML do protMDFe
-            XmlDocument protMDFeDoc = new XmlDocument();
-            string protMDFeFilePath = "C:\\Users\\adryan\\Desktop\\MDFe\\Aut.xml";
-            protMDFeDoc.Load(protMDFeFilePath);
-
-            // Encontra a tag <protMDFe> no XML do protMDFe (ajuste para tag que desejar)
-            XmlNode protMDFeNode = protMDFeDoc.SelectSingleNode("//protMDFe");
-
-            if (protMDFeNode != null)
+            if (args.Length < 2)
             {
-                // Cria um novo elemento mdfeProc com o namespace adequado
-                XmlDocument newXml = new XmlDocument();
-                XmlElement mdfeProc = newXml.CreateElement("mdfeProc", "http://www.portalfiscal.inf.br/mdfe");
-                mdfeProc.SetAttribute("versao", "3.00");
+                Console.WriteLine("Uso: Juntar_2_XML <xml-do-documento> <xml-de-retorno> [arquivo-de-saida]");
+                Console.WriteLine("Ex.: Juntar_2_XML MDFe.xml Aut.xml MDFe-proc.xml");
+                return 1;
+            }
 
-                // Adiciona o elemento mdfeProc ao novo XML
-                newXml.AppendChild(mdfeProc);
+            string caminhoDocumento = args[0];
+            string caminhoRetorno = args[1];
+            string caminhoSaida = args.Length > 2
+                ? args[2]
+                : Path.Combine(
+                    Path.GetDirectoryName(Path.GetFullPath(caminhoDocumento)) ?? ".",
+                    Path.GetFileNameWithoutExtension(caminhoDocumento) + "-proc.xml");
 
-                // Cria um novo nó para o primeiro XML
-                XmlNode importedXml1 = newXml.ImportNode(xmlDoc.DocumentElement, true);
+            try
+            {
+                var documento = JuntadorXml.Carregar(caminhoDocumento);
+                var retorno = JuntadorXml.Carregar(caminhoRetorno);
 
-                // Adiciona o nó do primeiro XML ao nó mdfeProc do novo XML
-                mdfeProc.AppendChild(importedXml1);
+                var resultado = JuntadorXml.Juntar(documento, retorno);
+                JuntadorXml.Salvar(resultado, caminhoSaida);
 
-                // Cria um novo nó para o segundo XML
-                XmlNode importedXml2 = newXml.ImportNode(protMDFeNode, true);
-
-                // Adiciona o nó do segundo XML ao nó mdfeProc do novo XML
-                mdfeProc.AppendChild(importedXml2);
-
-                // Salva o novo XML em um arquivo
-                XmlWriterSettings settings = new XmlWriterSettings();
-                settings.Indent = true;
-                settings.OmitXmlDeclaration = true; // Isso remove a declaração XML
-
-                // Salva o novo arquivo XML
-                string newXmlFilePath = "C:\\Users\\adryan\\Desktop\\MDFe\\new.xml";
-                newXml.Save(newXmlFilePath);
-
-                Console.WriteLine("Novo arquivo XML criado com sucesso.");
+                Console.WriteLine($"Novo arquivo XML criado com sucesso: {caminhoSaida}");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                // CORREÇÃO: antes, se a tag não fosse encontrada o programa terminava sem avisar nada,
+                // e qualquer erro de leitura derrubava o programa com uma exceção não tratada.
+                Console.Error.WriteLine($"Erro: {ex.Message}");
+                return 2;
             }
         }
     }
